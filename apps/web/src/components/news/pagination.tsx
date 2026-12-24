@@ -2,6 +2,8 @@ import { Chip } from "@portal-app/ui/components/chip";
 import type { Route } from "next";
 import Link from "next/link";
 
+import { paginationItems } from "@/lib/pagination";
+
 type PaginationProps = {
 	currentPage: number;
 	totalPages: number;
@@ -18,27 +20,45 @@ export function Pagination({
 		return null;
 	}
 
-	const pages = Array.from({ length: totalPages }, (_, index) => index + 1);
+	const hrefFor = (page: number) => `${basePath}?page=${page}` as Route;
 
 	return (
-		<nav aria-label="Paginação" className="flex items-center gap-2 pt-stack">
-			{pages.map((page) =>
-				page === currentPage ? (
-					<Chip key={page} variant="selected" aria-current="page">
-						{page}
+		<nav
+			aria-label="Paginação"
+			className="flex flex-wrap items-center gap-1 pt-stack sm:gap-2"
+		>
+			{currentPage > 1 ? (
+				<Link href={hrefFor(currentPage - 1)} aria-label="Página anterior">
+					<Chip>‹</Chip>
+				</Link>
+			) : null}
+
+			{paginationItems(currentPage, totalPages).map((item) => {
+				if (item.type === "gap") {
+					return (
+						<span
+							key={item.key}
+							aria-hidden="true"
+							className="px-1 text-ink-muted"
+						>
+							…
+						</span>
+					);
+				}
+
+				return item.page === currentPage ? (
+					<Chip key={item.page} variant="selected" aria-current="page">
+						{item.page}
 					</Chip>
 				) : (
-					<Link key={page} href={`${basePath}?page=${page}` as Route}>
-						<Chip>{page}</Chip>
+					<Link key={item.page} href={hrefFor(item.page)}>
+						<Chip>{item.page}</Chip>
 					</Link>
-				),
-			)}
+				);
+			})}
 
 			{currentPage < totalPages ? (
-				<Link
-					href={`${basePath}?page=${currentPage + 1}` as Route}
-					aria-label="Próxima página"
-				>
+				<Link href={hrefFor(currentPage + 1)} aria-label="Próxima página">
 					<Chip>›</Chip>
 				</Link>
 			) : null}
