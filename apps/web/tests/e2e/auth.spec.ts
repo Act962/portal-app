@@ -80,11 +80,11 @@ test.describe
 			const memberPassword = "senha-de-teste-123";
 
 			await login(page, { email: adminEmail, password: adminPassword });
-			await invite(page, memberEmail);
+			const inviteUrl = await invite(page, memberEmail);
 
 			const memberContext = await browser.newContext();
 			const memberPage = await memberContext.newPage();
-			await signUp(memberPage, {
+			await acceptInvite(memberPage, inviteUrl, {
 				name: "Membro de Teste",
 				email: memberEmail,
 				password: memberPassword,
@@ -124,11 +124,11 @@ test.describe
 			const newPassword = "senha-nova-de-teste-456";
 
 			await login(page, { email: adminEmail, password: adminPassword });
-			await invite(page, memberEmail);
+			const inviteUrl = await invite(page, memberEmail);
 
 			const memberContext = await browser.newContext();
 			const memberPage = await memberContext.newPage();
-			await signUp(memberPage, {
+			await acceptInvite(memberPage, inviteUrl, {
 				name: "Membro de Teste",
 				email: memberEmail,
 				password: oldPassword,
@@ -318,14 +318,15 @@ test.describe
 		});
 	});
 
-async function signUp(
+/** O cadastro só é aceito pelo link do convite, que já traz o e-mail travado. */
+async function acceptInvite(
 	page: Page,
+	inviteUrl: string,
 	props: { name: string; email: string; password: string },
 ) {
-	await page.goto("/login");
-	await page.getByRole("button", { name: "Criar conta" }).click();
+	await page.goto(inviteUrl);
+	await expect(page.getByLabel("E-mail")).toHaveValue(props.email);
 	await page.getByLabel("Nome").fill(props.name);
-	await page.getByLabel("E-mail").fill(props.email);
 	await page.getByLabel("Senha").fill(props.password);
 	await page
 		.locator("form")
@@ -342,16 +343,17 @@ async function login(page: Page, props: { email: string; password: string }) {
 	await expect(page).toHaveURL(/\/dashboard/);
 }
 
-async function invite(page: Page, email: string) {
+/** Cria o convite e devolve o link que o admin entregaria à pessoa. */
+async function invite(page: Page, email: string): Promise<string> {
 	await page.goto("/dashboard/users");
 	await page.getByRole("tab", { name: "Convites" }).click();
 	await page.getByLabel("E-mail").fill(email);
-	await page.getByRole("button", { name: "Convidar" }).click();
+	await page.getByRole("button", { name: "Criar convite" }).click();
 	// Não `getByText` puro: o toast de sucesso também mostra o e-mail, e bate
 	// com a linha da tabela ao mesmo tempo (strict mode do Playwright rejeita
 	// match duplo). A célula da tabela é o alvo real do teste.
 	await expect(
 		page.getByRole("cell", { name: email, exact: true }),
 	).toBeVisible();
-	await page.getByRole("tab", { name: "Pessoas" }).click();
+	return page.getByLabel("Link do convite criado").inputValue();
 }
